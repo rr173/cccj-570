@@ -1,0 +1,8 @@
+{
+  "pair_id": "elev-pair",
+  "source_dir": "/workspace/data/pending.zarr",
+  "target_dir": "/workspace/data/official.zarr",
+  "state_dir": "/workspace/data/pair-state",
+  "host": "127.0.0.1",
+  "port": 8090
+}

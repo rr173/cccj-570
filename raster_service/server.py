@@ -176,7 +176,22 @@ class RasterHTTPHandler(BaseHTTPRequestHandler):
                 "shape": meta.get("shape"),
                 "chunks": meta.get("chunks"),
             }
-        self._send_json(200, {"status": "ok", "arrays": arrays})
+        payload: Dict[str, Any] = {"status": "ok", "arrays": arrays}
+        pair = getattr(self, "service", None)
+        if pair is not None:
+            try:
+                st = pair.status()
+                payload["pair"] = {
+                    "pair_id": st["pair_id"],
+                    "head_revision": st["head_revision"],
+                    "sheets": {k: {"published_revision": v["published_revision"],
+                                   "shape": v["shape"]}
+                               for k, v in st["sheets"].items()},
+                    "snapshots_active": st["snapshots_active"],
+                }
+            except Exception:  # noqa: BLE001
+                log.exception("pair health summary failed")
+        self._send_json(200, payload)
 
     def _handle_admin_config(self) -> None:
         if self.engine.config_store is None:
@@ -271,7 +286,8 @@ def build_server(host: str, port: int, engine: RasterEngine) -> ThreadingHTTPSer
 
 
 def serve(host: str, port: int, config: Optional[ServiceConfig] = None,
-          config_store: Optional[ConfigStore] = None) -> None:
+          config_store: Optional[ConfigStore] = None,
+          pair_config: Optional[Dict[str, Any]] = None) -> None:
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
@@ -280,9 +296,21 @@ def serve(host: str, port: int, config: Optional[ServiceConfig] = None,
         config_store = ConfigStore(getattr(config, "path", None))
     engine = RasterEngine(config_store=config_store)
     registered = engine.load_configured_arrays()
-    server = build_server(host, port, engine)
-    log.info("raster-service listening on http://%s:%d (configured arrays: %s)",
-             host, port, registered or "none")
+
+    pair_service = None
+    if pair_config:
+        # Optional paired local-Zarr handoff API hosted on the same port.
+        from .pair import PairService
+        from .pair_server import build_combined_server
+        pair_service = PairService.from_config(pair_config)
+        server = build_combined_server(host, port, engine, pair_service)
+        log.info("raster-service (redis + pair) listening on http://%s:%d "
+                 "(configured redis arrays: %s; pair '%s')",
+                 host, port, registered or "none", pair_service.pair_id)
+    else:
+        server = build_server(host, port, engine)
+        log.info("raster-service listening on http://%s:%d (configured arrays: %s)",
+                 host, port, registered or "none")
     try:
         server.serve_forever(poll_interval=0.2)
     except KeyboardInterrupt:
@@ -291,3 +319,5 @@ def serve(host: str, port: int, config: Optional[ServiceConfig] = None,
         server.shutdown()
         server.server_close()
         engine.shutdown()
+        if pair_service is not None:
+            pair_service.close()

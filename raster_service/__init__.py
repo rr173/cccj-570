@@ -18,6 +18,20 @@ from .engine import (
     BadRequest,
     Conflict,
 )
+from .pair import (
+    PairConfig,
+    PairService,
+    PairError,
+    BadPairRequest,
+    RectangleOutOfBounds,
+    TargetConflict,
+    NoTransferablePoints,
+    OrderParamMismatch,
+    SnapshotNotFound,
+    SnapshotReleased,
+)
+from .pair_client import PairClient, PairClientError
+from .handoff import HandoffService, HandoffPair, open_handoff_pair
 
 __all__ = [
     "RasterEngine",
@@ -26,6 +40,21 @@ __all__ = [
     "ArrayNotFound",
     "BadRequest",
     "Conflict",
+    "PairService",
+    "PairConfig",
+    "PairError",
+    "BadPairRequest",
+    "RectangleOutOfBounds",
+    "TargetConflict",
+    "NoTransferablePoints",
+    "OrderParamMismatch",
+    "SnapshotNotFound",
+    "SnapshotReleased",
+    "PairClient",
+    "PairClientError",
+    "HandoffService",
+    "HandoffPair",
+    "open_handoff_pair",
 ]
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
