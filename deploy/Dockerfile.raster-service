@@ -1,0 +1,25 @@
+FROM python:3.11-slim
+
+# Zarr v2 source tree is the repository itself (/workspace in the agent
+# image); in a normal build context the repo root is copied to /app.
+WORKDIR /app
+
+# Runtime requirements (includes the pinned zarr dependencies; the local zarr
+# package is copied from the build context so the exact snapshot is used).
+COPY requirements-raster.txt /app/requirements-raster.txt
+RUN pip install --no-cache-dir -r requirements-raster.txt
+
+COPY zarr /app/zarr
+COPY raster_service /app/raster_service
+COPY deploy/entrypoint.sh /usr/local/bin/raster-entrypoint.sh
+RUN chmod +x /usr/local/bin/raster-entrypoint.sh
+
+ENV PYTHONPATH=/app \
+    PYTHONUNBUFFERED=1 \
+    RASTER_SERVICE_CONFIG=/var/lib/raster/config.json \
+    RASTER_SERVICE_HOST=0.0.0.0 \
+    RASTER_SERVICE_PORT=8080
+
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/raster-entrypoint.sh"]
+CMD ["serve"]

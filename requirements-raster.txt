@@ -1,0 +1,8 @@
+# Runtime dependencies for the raster switch service.
+# The service uses the Zarr v2 source tree bundled in this repository
+# (/workspace/zarr); these are its third-party requirements plus redis-py.
+numpy>=1.24,<3
+numcodecs>=0.10.0,!=0.14.0,!=0.14.1,<0.16
+asciitree==0.3.3
+fasteners==0.19
+redis>=5,<7

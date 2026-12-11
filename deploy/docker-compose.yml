@@ -1,0 +1,74 @@
+# Deployment topology for the online raster switch.
+#
+#   redis-old : the currently in-use Redis holding the source Zarr array
+#   redis-new : the operator-designated target Redis (same-named array initially
+#               absent; the switch creates it with the new chunk shape)
+#   raster-service : the only endpoint collectors ever talk to
+#
+# The switch itself is triggered through the service API:
+#   POST http://raster-service:8080/api/v1/arrays/elev/switch
+#   {"target_redis_url":"redis://redis-new:6379/0","target_chunks":[128,32]}
+#
+# This compose file is an example for the container deployment described in the
+# task. For the in-container self-verification we use scripts/run_e2e.py which
+# launches two local redis-server processes on ephemeral ports instead.
+services:
+  redis-old:
+    image: redis:7.4
+    container_name: raster-redis-old
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-old-data:/data
+    ports:
+      - "16379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  redis-new:
+    image: redis:7.4
+    container_name: raster-redis-new
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-new-data:/data
+    ports:
+      - "16380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  raster-service:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.raster-service
+    container_name: raster-service
+    depends_on:
+      redis-old:
+        condition: service_healthy
+    environment:
+      # entrypoint.sh seeds this file from the read-only config.seed.json on
+      # first start; it lives on the raster-config-state volume so the
+      # post-switch endpoint persists across container recreation.
+      RASTER_SERVICE_CONFIG: /var/lib/raster/config.json
+      RASTER_SERVICE_SEED_CONFIG: /etc/raster-service/config.seed.json
+      RASTER_SERVICE_HOST: 0.0.0.0
+      RASTER_SERVICE_PORT: "8080"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./raster-service-config.example.json:/etc/raster-service/config.seed.json:ro
+      - raster-config-state:/var/lib/raster
+    # The entrypoint seeds /var/lib/raster/config.json (on the named volume)
+    # from the read-only example; after a successful switch the service
+    # atomically persists the new Redis endpoint there, so a restart or
+    # `POST /admin/reload` keeps using the target Redis.
+    restart: unless-stopped
+
+volumes:
+  redis-old-data:
+  redis-new-data:
+  raster-config-state:

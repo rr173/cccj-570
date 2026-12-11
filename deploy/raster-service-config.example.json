@@ -1,0 +1,10 @@
+{
+  "server": {"host": "0.0.0.0", "port": 8080},
+  "arrays": [
+    {
+      "id": "elev",
+      "redis_url": "redis://redis-old:6379/0",
+      "prefix": "elev"
+    }
+  ]
+}
